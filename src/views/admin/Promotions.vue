@@ -12,6 +12,7 @@ import { Dialog, DialogHeader, DialogScrollContent, DialogTitle } from '@/compon
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableSkeleton from '@/components/TableSkeleton.vue'
 import ListPagination from '@/components/ListPagination.vue'
+import { useListRefresh, type ListFetchOptions } from '@/composables/useListRefresh'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatDate, getLocalizedText } from '@/utils/format'
 import { notifyError } from '@/utils/notify'
@@ -19,6 +20,7 @@ import { confirmAction } from '@/utils/confirm'
 import { useFormValidation, rules } from '@/composables/useFormValidation'
 
 const loading = ref(true)
+const { refreshing, refreshList } = useListRefresh()
 const promotions = ref<AdminPromotion[]>([])
 const pagination = ref({
   page: 1,
@@ -28,6 +30,7 @@ const pagination = ref({
 })
 const filters = reactive({
   id: '',
+  name: '',
   scopeRefId: '__all__',
   isActive: '__all__',
 })
@@ -260,8 +263,8 @@ const formatPromotionScope = (rawScopeID: number | string) => {
   return `#${Math.floor(scopeID)}`
 }
 
-const fetchPromotions = async (page = 1) => {
-  loading.value = true
+const fetchPromotions = async (page = 1, options: ListFetchOptions = {}) => {
+  if (!options.preserveRows) loading.value = true
   try {
     const normalizedIsActive = normalizeFilterValue(filters.isActive)
     const normalizedScope = normalizeScopeFilterValue(filters.scopeRefId)
@@ -270,6 +273,7 @@ const fetchPromotions = async (page = 1) => {
       page,
       page_size: pagination.value.page_size,
       id: filters.id || undefined,
+      name: filters.name.trim() || undefined,
       scope_ref_id: normalizedScope || undefined,
       is_active: isActiveValue,
     })
@@ -283,9 +287,9 @@ const fetchPromotions = async (page = 1) => {
       autoOpenId.value = null
     }
   } catch {
-    promotions.value = []
+    if (!options.preserveRows) promotions.value = []
   } finally {
-    loading.value = false
+    if (!options.preserveRows) loading.value = false
   }
 }
 
@@ -294,7 +298,7 @@ const handleSearch = () => {
 }
 
 const refresh = () => {
-  fetchPromotions(pagination.value.page)
+  refreshList(() => fetchPromotions(pagination.value.page, { preserveRows: true }))
 }
 
 const changePage = (page: number) => {
@@ -445,6 +449,13 @@ watch(
 
     <div class="rounded-xl border border-border bg-card p-4 shadow-sm">
       <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div class="w-full md:w-60">
+          <Input
+            v-model="filters.name"
+            :placeholder="t('admin.promotions.filterNamePlaceholder')"
+            @keyup.enter="handleSearch"
+          />
+        </div>
         <div class="flex w-full flex-col gap-2 md:w-72 sm:flex-row sm:items-center">
           <Input
             v-model="productKeyword"
@@ -487,7 +498,7 @@ watch(
           </Select>
         </div>
         <div class="hidden flex-1 sm:block"></div>
-        <Button size="sm" class="w-full sm:w-auto" @click="refresh">{{ t('admin.common.refresh') }}</Button>
+        <Button size="sm" class="w-full sm:w-auto" :disabled="refreshing" @click="refresh">{{ t('admin.common.refresh') }}</Button>
       </div>
     </div>
 

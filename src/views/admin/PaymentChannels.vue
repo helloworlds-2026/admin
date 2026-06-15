@@ -5,16 +5,20 @@ import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { AdminPaymentChannel } from '@/api/types'
 import { getImageUrl } from '@/utils/image'
+import { resolveOkpayConfiguredCoin } from '@/utils/paymentChannelDisplay'
 import IdCell from '@/components/IdCell.vue'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableSkeleton from '@/components/TableSkeleton.vue'
 import ListPagination from '@/components/ListPagination.vue'
+import { useListRefresh, type ListFetchOptions } from '@/composables/useListRefresh'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { confirmAction } from '@/utils/confirm'
 import PaymentChannelModal from './components/PaymentChannelModal.vue'
+import ComplianceGuardWrapper from '@/components/ComplianceGuardWrapper.vue'
 
 const loading = ref(true)
+const { refreshing, refreshList } = useListRefresh()
 const channels = ref<AdminPaymentChannel[]>([])
 const pagination = ref({
   page: 1,
@@ -33,8 +37,8 @@ const showModal = ref(false)
 const editingId = ref<number | null>(null)
 const { t } = useI18n()
 
-const fetchChannels = async (page = 1) => {
-  loading.value = true
+const fetchChannels = async (page = 1, options: ListFetchOptions = {}) => {
+  if (!options.preserveRows) loading.value = true
   try {
     const response = await adminAPI.getPaymentChannels({
       page,
@@ -45,9 +49,9 @@ const fetchChannels = async (page = 1) => {
     channels.value = response.data.data || []
     pagination.value = response.data.pagination || pagination.value
   } catch (error) {
-    channels.value = []
+    if (!options.preserveRows) channels.value = []
   } finally {
-    loading.value = false
+    if (!options.preserveRows) loading.value = false
   }
 }
 
@@ -56,7 +60,7 @@ const handleSearch = () => {
 }
 
 const refresh = () => {
-  fetchChannels(pagination.value.page)
+  refreshList(() => fetchChannels(pagination.value.page, { preserveRows: true }))
 }
 
 const changePage = (page: number) => {
@@ -76,8 +80,10 @@ const providerTypeLabel = (value?: string) => {
   const map: Record<string, string> = {
     official: t('admin.paymentChannels.providerTypes.official'),
     epay: t('admin.paymentChannels.providerTypes.epay'),
+    bepusdt: t('admin.paymentChannels.providerTypes.bepusdt'),
     epusdt: t('admin.paymentChannels.providerTypes.epusdt'),
     okpay: t('admin.paymentChannels.providerTypes.okpay'),
+    dujiaopay: t('admin.paymentChannels.providerTypes.dujiaopay'),
     tokenpay: t('admin.paymentChannels.providerTypes.tokenpay'),
   }
   return map[value || ''] || value || '-'
@@ -94,6 +100,24 @@ const channelTypeLabel = (value?: string) => {
     'usdt-trc20': t('admin.paymentChannels.channelTypes.usdtTrc20'),
     'usdc-trc20': t('admin.paymentChannels.channelTypes.usdcTrc20'),
     trx: t('admin.paymentChannels.channelTypes.trx'),
+    'tron-usdt': t('admin.paymentChannels.channelTypes.tronUsdt'),
+    'tron-trx': t('admin.paymentChannels.channelTypes.tronTrx'),
+    'ethereum-usdt': t('admin.paymentChannels.channelTypes.ethereumUsdt'),
+    'ethereum-usdc': t('admin.paymentChannels.channelTypes.ethereumUsdc'),
+    'ethereum-eth': t('admin.paymentChannels.channelTypes.ethereumEth'),
+    'bsc-usdt': t('admin.paymentChannels.channelTypes.bscUsdt'),
+    'bsc-bnb': t('admin.paymentChannels.channelTypes.bscBnb'),
+    'polygon-usdc': t('admin.paymentChannels.channelTypes.polygonUsdc'),
+    'polygon-usdt0': t('admin.paymentChannels.channelTypes.polygonUsdt0'),
+    'base-usdc': t('admin.paymentChannels.channelTypes.baseUsdc'),
+    'arbitrum-usdc': t('admin.paymentChannels.channelTypes.arbitrumUsdc'),
+    'arbitrum-usdt0': t('admin.paymentChannels.channelTypes.arbitrumUsdt0'),
+    'plasma-usdt0': t('admin.paymentChannels.channelTypes.plasmaUsdt0'),
+    'x-layer-usdt0': t('admin.paymentChannels.channelTypes.xLayerUsdt0'),
+    'solana-usdc': t('admin.paymentChannels.channelTypes.solanaUsdc'),
+    'solana-usdt': t('admin.paymentChannels.channelTypes.solanaUsdt'),
+    'aptos-usdc': t('admin.paymentChannels.channelTypes.aptosUsdc'),
+    'aptos-usdt': t('admin.paymentChannels.channelTypes.aptosUsdt'),
   }
   return map[value || ''] || value || '-'
 }
@@ -103,9 +127,21 @@ const resolveChannelTypeDisplay = (channel: AdminPaymentChannel) => {
     const currency = String(channel.config_json?.currency || '').trim().toUpperCase()
     return currency || 'USDT'
   }
+  if (channel.provider_type === 'bepusdt') {
+    const tradeType = String(channel.config_json?.trade_type || '').trim()
+    return tradeType || channelTypeLabel(channel.channel_type)
+  }
   if (channel.provider_type === 'epusdt') {
     const tradeType = String(channel.config_json?.trade_type || '').trim()
     return tradeType || 'usdt.trc20'
+  }
+  if (channel.provider_type === 'okpay') {
+    const coin = resolveOkpayConfiguredCoin(channel.config_json)
+    return coin || channelTypeLabel(channel.channel_type)
+  }
+  if (channel.provider_type === 'dujiaopay') {
+    const tokenID = String(channel.config_json?.token_id || channel.channel_type || '').trim()
+    return channelTypeLabel(tokenID)
   }
   return channelTypeLabel(channel.channel_type)
 }
@@ -190,6 +226,7 @@ watch(
 </script>
 
 <template>
+  <ComplianceGuardWrapper>
   <div class="space-y-6">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <h1 class="text-2xl font-semibold">{{ t('admin.paymentChannels.title') }}</h1>
@@ -203,12 +240,21 @@ watch(
         <div class="w-full md:w-56">
           <Select v-model="filters.providerType" @update:modelValue="handleSearch">
             <SelectTrigger class="h-9 w-full">
-            <SelectValue :placeholder="t('admin.paymentChannels.filterProviderAll')" />
+              <SelectValue :placeholder="t('admin.paymentChannels.filterProviderAll')" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__all__">{{ t('admin.paymentChannels.filterProviderAll') }}</SelectItem>
               <SelectItem value="official">{{ t('admin.paymentChannels.providerTypes.official') }}</SelectItem>
+              <SelectItem value="dujiaopay">
+                <span class="flex w-full items-center justify-between gap-2">
+                  <span>{{ t('admin.paymentChannels.providerTypes.dujiaopay') }}</span>
+                  <span class="shrink-0 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-emerald-600 dark:text-emerald-400">
+                    {{ t('admin.paymentChannels.providerOfficialCertified') }}
+                  </span>
+                </span>
+              </SelectItem>
               <SelectItem value="epay">{{ t('admin.paymentChannels.providerTypes.epay') }}</SelectItem>
+              <SelectItem value="bepusdt">{{ t('admin.paymentChannels.providerTypes.bepusdt') }}</SelectItem>
               <SelectItem value="epusdt">{{ t('admin.paymentChannels.providerTypes.epusdt') }}</SelectItem>
               <SelectItem value="okpay">{{ t('admin.paymentChannels.providerTypes.okpay') }}</SelectItem>
               <SelectItem value="tokenpay">{{ t('admin.paymentChannels.providerTypes.tokenpay') }}</SelectItem>
@@ -231,11 +277,18 @@ watch(
               <SelectItem value="usdt-trc20">{{ t('admin.paymentChannels.channelTypes.usdtTrc20') }}</SelectItem>
               <SelectItem value="usdc-trc20">{{ t('admin.paymentChannels.channelTypes.usdcTrc20') }}</SelectItem>
               <SelectItem value="trx">{{ t('admin.paymentChannels.channelTypes.trx') }}</SelectItem>
+              <SelectItem value="tron-usdt">{{ t('admin.paymentChannels.channelTypes.tronUsdt') }}</SelectItem>
+              <SelectItem value="tron-trx">{{ t('admin.paymentChannels.channelTypes.tronTrx') }}</SelectItem>
+              <SelectItem value="ethereum-usdt">{{ t('admin.paymentChannels.channelTypes.ethereumUsdt') }}</SelectItem>
+              <SelectItem value="ethereum-usdc">{{ t('admin.paymentChannels.channelTypes.ethereumUsdc') }}</SelectItem>
+              <SelectItem value="base-usdc">{{ t('admin.paymentChannels.channelTypes.baseUsdc') }}</SelectItem>
+              <SelectItem value="solana-usdt">{{ t('admin.paymentChannels.channelTypes.solanaUsdt') }}</SelectItem>
+              <SelectItem value="aptos-usdt">{{ t('admin.paymentChannels.channelTypes.aptosUsdt') }}</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <div class="hidden flex-1 sm:block"></div>
-        <Button size="sm" variant="outline" class="w-full sm:w-auto" @click="refresh">{{ t('admin.common.refresh') }}</Button>
+        <Button size="sm" variant="outline" class="w-full sm:w-auto" :disabled="refreshing" @click="refresh">{{ t('admin.common.refresh') }}</Button>
       </div>
     </div>
 
@@ -315,4 +368,5 @@ watch(
       @success="handleModalSuccess"
     />
   </div>
+  </ComplianceGuardWrapper>
 </template>

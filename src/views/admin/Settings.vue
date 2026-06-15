@@ -20,6 +20,8 @@ import SettingsSMTPTab from './components/SettingsSMTPTab.vue'
 import SettingsCaptchaTab from './components/SettingsCaptchaTab.vue'
 import SettingsOrderEmailTemplateTab from './components/SettingsOrderEmailTemplateTab.vue'
 import SettingsNavigationTab from './components/SettingsNavigationTab.vue'
+import SettingsHomeAnnouncementTab from './components/SettingsHomeAnnouncementTab.vue'
+import SettingsUpstreamSyncTab from './components/SettingsUpstreamSyncTab.vue'
 
 /** MediaPicker 通过 defineExpose({ openPicker }) 暴露；与 InstanceType 交叉，避免 vue-tsc 未合并 expose 时误报缺少方法 */
 type SiteIconPickerInstance = InstanceType<typeof MediaPicker> & { openPicker: () => void }
@@ -30,6 +32,8 @@ const smtpTabRef = ref<InstanceType<typeof SettingsSMTPTab>>()
 const captchaTabRef = ref<InstanceType<typeof SettingsCaptchaTab>>()
 const orderEmailTemplateTabRef = ref<InstanceType<typeof SettingsOrderEmailTemplateTab>>()
 const navigationTabRef = ref<InstanceType<typeof SettingsNavigationTab>>()
+const homeAnnouncementTabRef = ref<InstanceType<typeof SettingsHomeAnnouncementTab>>()
+const upstreamSyncTabRef = ref<InstanceType<typeof SettingsUpstreamSyncTab>>()
 const siteIconPickerRef = ref<SiteIconPickerInstance | null>(null)
 const supportedLanguages = ['zh-CN', 'zh-TW', 'en-US'] as const
 type SupportedLanguage = (typeof supportedLanguages)[number]
@@ -47,6 +51,8 @@ const footerLinksMaxCount = 20
 const registrationForm = reactive({
   registration_enabled: true,
   email_verification_enabled: true,
+  email_domain_allowlist_enabled: false,
+  allowed_email_domains_text: '',
 })
 const orderPaymentExpireMinutes = ref(15)
 type FooterLinkItem = {
@@ -73,12 +79,14 @@ const tabs = computed(() => [
   { label: t('admin.settings.tabs.access'), value: 'access' },
   { label: t('admin.settings.tabs.about'), value: 'about' },
   { label: t('admin.settings.tabs.legal'), value: 'legal' },
+  { label: t('admin.settings.tabs.homeAnnouncement'), value: 'home_announcement' },
   { label: t('admin.settings.tabs.smtp'), value: 'smtp' },
   { label: t('admin.settings.tabs.orderEmailTemplate'), value: 'order_email_template' },
   { label: t('admin.settings.tabs.captcha'), value: 'captcha' },
   { label: t('admin.settings.tabs.telegram'), value: 'telegram' },
   { label: t('admin.settings.tabs.dashboard'), value: 'dashboard' },
   { label: t('admin.settings.tabs.wallet'), value: 'wallet' },
+  { label: t('admin.settings.tabs.upstreamSync'), value: 'upstream_sync' },
 ])
 
 const fallbackCurrencyOptions = [
@@ -272,6 +280,10 @@ const telegramForm = reactive({
   login_expire_seconds: 300,
   replay_ttl_seconds: 300,
   user_url_telegram_app: false,
+  client_secret: '',
+  has_client_secret: false,
+  oidc_redirect_uri: '',
+  mode: '' as string,
 })
 
 const createOrderEmailLocalizedTemplate = () => ({ subject: '', body: '' })
@@ -373,6 +385,26 @@ const normalizeNumber = (value: unknown, fallback: number) => {
   const parsed = Number(value)
   if (Number.isNaN(parsed)) return fallback
   return parsed
+}
+
+const splitAllowedEmailDomains = (raw: string): string[] => {
+  const seen = new Set<string>()
+  const result: string[] = []
+  raw
+    .split(/[\s,，;；]+/)
+    .map((item) => item.trim().replace(/^@+/, '').toLowerCase())
+    .filter(Boolean)
+    .forEach((domain) => {
+      if (seen.has(domain)) return
+      seen.add(domain)
+      result.push(domain)
+    })
+  return result
+}
+
+const joinAllowedEmailDomains = (raw: unknown): string => {
+  if (!Array.isArray(raw)) return ''
+  return raw.map((item) => String(item || '').trim()).filter(Boolean).join('\n')
 }
 
 const clampNumber = (value: unknown, min: number, max: number, fallback: number) => {
@@ -548,6 +580,10 @@ const fetchSettings = async () => {
       telegramForm.telegram_user_whitelist = String(telegram.telegram_user_whitelist || '')
       telegramForm.login_expire_seconds = normalizeNumber(telegram.login_expire_seconds, 300)
       telegramForm.replay_ttl_seconds = normalizeNumber(telegram.replay_ttl_seconds, 300)
+      telegramForm.client_secret = ''
+      telegramForm.has_client_secret = !!telegram.has_client_secret
+      telegramForm.oidc_redirect_uri = String(telegram.oidc_redirect_uri || '')
+      telegramForm.mode = String(telegram.mode || '')
     }
 
     if (dashboardRes.data && dashboardRes.data.data) {
@@ -566,6 +602,8 @@ const fetchSettings = async () => {
       const regData = registrationRes.data.data as Record<string, unknown>
       registrationForm.registration_enabled = regData.registration_enabled !== false
       registrationForm.email_verification_enabled = regData.email_verification_enabled !== false
+      registrationForm.email_domain_allowlist_enabled = regData.email_domain_allowlist_enabled === true
+      registrationForm.allowed_email_domains_text = joinAllowedEmailDomains(regData.allowed_email_domains)
     }
 
     if (accessRes.data && accessRes.data.data) {
@@ -613,6 +651,8 @@ const saveRegistrationSettings = async () => {
     value: {
       registration_enabled: registrationForm.registration_enabled,
       email_verification_enabled: registrationForm.email_verification_enabled,
+      email_domain_allowlist_enabled: registrationForm.email_domain_allowlist_enabled,
+      allowed_email_domains: splitAllowedEmailDomains(registrationForm.allowed_email_domains_text),
     },
   })
 }
@@ -714,15 +754,23 @@ const saveTelegramAuthSettings = async () => {
     telegram_user_whitelist: telegramForm.telegram_user_whitelist,
     login_expire_seconds: Number(telegramForm.login_expire_seconds),
     replay_ttl_seconds: Number(telegramForm.replay_ttl_seconds),
+    oidc_redirect_uri: telegramForm.oidc_redirect_uri.trim(),
   }
   if (telegramForm.bot_token.trim() !== '') {
     payload.bot_token = telegramForm.bot_token.trim()
+  }
+  if (telegramForm.client_secret.trim() !== '') {
+    payload.client_secret = telegramForm.client_secret.trim()
   }
 
   const res = await adminAPI.updateTelegramAuthSettings(payload)
   const data = res.data?.data as Record<string, unknown> | undefined
   telegramForm.bot_token = ''
   telegramForm.has_bot_token = !!data?.has_bot_token || telegramForm.has_bot_token
+  telegramForm.client_secret = ''
+  telegramForm.has_client_secret = !!data?.has_client_secret || telegramForm.has_client_secret
+  telegramForm.mode = String(data?.mode || telegramForm.mode)
+  telegramForm.oidc_redirect_uri = String(data?.oidc_redirect_uri ?? telegramForm.oidc_redirect_uri)
 }
 
 const saveSiteUserSettings = async () => {
@@ -787,6 +835,14 @@ const saveSettings = async () => {
     await navigationTabRef.value?.save()
     return
   }
+  if (currentTab.value === 'home_announcement') {
+    await homeAnnouncementTabRef.value?.save()
+    return
+  }
+  if (currentTab.value === 'upstream_sync') {
+    await upstreamSyncTabRef.value?.save()
+    return
+  }
   loading.value = true
   try {
     if (currentTab.value === 'telegram') {
@@ -840,7 +896,7 @@ watch(currentTab, (newTab) => {
             {{ lang.name }}
           </button>
         </div>
-        <Button size="sm" class="w-full sm:w-auto" :disabled="loading || smtpTabRef?.submitting || smtpTabRef?.smtpTesting || captchaTabRef?.submitting || orderEmailTemplateTabRef?.submitting || navigationTabRef?.submitting" @click="saveSettings">
+        <Button size="sm" class="w-full sm:w-auto" :disabled="loading || smtpTabRef?.submitting || smtpTabRef?.smtpTesting || captchaTabRef?.submitting || orderEmailTemplateTabRef?.submitting || navigationTabRef?.submitting || homeAnnouncementTabRef?.submitting || upstreamSyncTabRef?.submitting" @click="saveSettings">
           <span v-if="loading" class="h-3 w-3 animate-spin rounded-full border-2 border-primary/30 border-t-primary"></span>
           {{ loading ? t('admin.settings.actions.saving') : t('admin.settings.actions.save') }}
         </Button>
@@ -872,6 +928,23 @@ watch(currentTab, (newTab) => {
               <Label for="email-verification-enabled" class="text-sm font-medium">{{ t('admin.settings.registration.emailVerificationEnabled') }}</Label>
               <p class="text-xs text-muted-foreground">{{ t('admin.settings.registration.emailVerificationEnabledDesc') }}</p>
             </div>
+          </div>
+          <div class="flex flex-col gap-3 rounded-lg border border-border bg-muted/20 px-4 py-3 sm:flex-row sm:items-center">
+            <Switch id="email-domain-allowlist-enabled" v-model="registrationForm.email_domain_allowlist_enabled" />
+            <div>
+              <Label for="email-domain-allowlist-enabled" class="text-sm font-medium">{{ t('admin.settings.registration.emailDomainAllowlistEnabled') }}</Label>
+              <p class="text-xs text-muted-foreground">{{ t('admin.settings.registration.emailDomainAllowlistEnabledDesc') }}</p>
+            </div>
+          </div>
+          <div v-if="registrationForm.email_domain_allowlist_enabled" class="space-y-2 rounded-lg border border-border bg-muted/20 px-4 py-3">
+            <Label for="allowed-email-domains" class="text-sm font-medium">{{ t('admin.settings.registration.allowedEmailDomains') }}</Label>
+            <Textarea
+              id="allowed-email-domains"
+              v-model="registrationForm.allowed_email_domains_text"
+              rows="4"
+              :placeholder="t('admin.settings.registration.allowedEmailDomainsPlaceholder')"
+            />
+            <p class="text-xs text-muted-foreground">{{ t('admin.settings.registration.allowedEmailDomainsDesc') }}</p>
           </div>
         </div>
       </div>
@@ -1308,6 +1381,10 @@ watch(currentTab, (newTab) => {
       </div>
       </TabsContent>
 
+      <TabsContent value="home_announcement" :forceMount="true" v-show="currentTab === 'home_announcement'" class="mt-0">
+        <SettingsHomeAnnouncementTab ref="homeAnnouncementTabRef" :current-lang="currentLang" @saved="fetchSettings" />
+      </TabsContent>
+
       <TabsContent value="smtp" :forceMount="true" v-show="currentTab === 'smtp'" class="mt-0">
         <SettingsSMTPTab ref="smtpTabRef" :data="smtpData" @saved="fetchSettings" />
       </TabsContent>
@@ -1347,6 +1424,26 @@ watch(currentTab, (newTab) => {
               <Input v-model="telegramForm.bot_token" type="password" :placeholder="t('admin.settings.telegram.botTokenPlaceholder')" />
               <p class="text-xs text-muted-foreground">
                 {{ telegramForm.has_bot_token ? t('admin.settings.telegram.botTokenHintKeep') : t('admin.settings.telegram.botTokenHintEmpty') }}
+              </p>
+            </div>
+            <div class="space-y-2 md:col-span-2">
+              <label class="text-xs font-medium text-muted-foreground">{{ t('admin.settings.telegram.modeLabel') }}</label>
+              <p class="text-sm font-medium">
+                {{ telegramForm.mode === 'oidc' ? t('admin.settings.telegram.modeOidc') : (telegramForm.mode === 'widget' ? t('admin.settings.telegram.modeWidget') : t('admin.settings.telegram.modeDisabled')) }}
+              </p>
+            </div>
+            <div class="space-y-2">
+              <label class="text-xs font-medium text-muted-foreground">{{ t('admin.settings.telegram.clientSecret') }}</label>
+              <Input v-model="telegramForm.client_secret" type="password" :placeholder="t('admin.settings.telegram.clientSecretPlaceholder')" />
+              <p class="text-xs text-muted-foreground">
+                {{ telegramForm.has_client_secret ? t('admin.settings.telegram.clientSecretHintKeep') : t('admin.settings.telegram.clientSecretHintEmpty') }}
+              </p>
+            </div>
+            <div class="space-y-2">
+              <label class="text-xs font-medium text-muted-foreground">{{ t('admin.settings.telegram.oidcRedirectURI') }}</label>
+              <Input v-model="telegramForm.oidc_redirect_uri" :placeholder="t('admin.settings.telegram.oidcRedirectURIPlaceholder')" />
+              <p class="text-xs text-muted-foreground">
+                {{ t('admin.settings.telegram.oidcRedirectURIHint') }}
               </p>
             </div>
             <div class="space-y-2 md:col-span-2">
@@ -1394,6 +1491,10 @@ watch(currentTab, (newTab) => {
           </div>
         </div>
       </div>
+      </TabsContent>
+
+      <TabsContent value="upstream_sync" :forceMount="true" v-show="currentTab === 'upstream_sync'" class="mt-0">
+        <SettingsUpstreamSyncTab ref="upstreamSyncTabRef" />
       </TabsContent>
 
       <TabsContent value="dashboard" :forceMount="true" v-show="currentTab === 'dashboard'" class="space-y-6 mt-0">

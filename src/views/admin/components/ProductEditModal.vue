@@ -481,6 +481,7 @@ const resetForm = () => {
     content: { 'zh-CN': '', 'zh-TW': '', 'en-US': '' },
     instructions: { 'zh-CN': '', 'zh-TW': '', 'en-US': '' },
     price_amount: 0,
+    cost_price_amount: 0,
     images: [],
     tags: [],
     purchase_type: 'member',

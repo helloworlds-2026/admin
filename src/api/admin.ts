@@ -8,6 +8,7 @@ import type {
   AdminMemberLevel,
   AdminMemberLevelPrice,
   AdminPromotion,
+  AdminWholesalePrice,
   AdminBanner,
   AdminPost,
   AdminPaymentChannel,
@@ -218,6 +219,15 @@ export interface AdminExportCardSecretsPayload {
   format: 'txt' | 'csv'
 }
 
+export interface AdminExportAvailableCardSecretsPayload {
+  product_id: number
+  sku_id?: number
+  batch_id?: number
+  limit: number
+  format: 'txt' | 'csv'
+  delete_after_export?: boolean
+}
+
 export interface AdminCardSecretQueryPayload {
   product_id?: number
   sku_id?: number
@@ -260,9 +270,27 @@ export interface AdminAffiliateSetting {
   withdraw_channels: string[]
 }
 
+export interface ComplianceStatus {
+  acknowledged: boolean
+  acknowledged_at?: string
+  acknowledged_by_admin_id?: number
+  acknowledged_by_username?: string
+  version?: string
+}
+
+export interface ComplianceAcknowledgePayload {
+  segment1: string
+  segment2: string
+  segment3: string
+}
+
 export const adminAPI = {
   login: (data: AdminLoginRequest) => api.post('/admin/login', data),
   verify2FA: (data: Verify2FAPayload) => api.post('/admin/login/verify-2fa', data),
+  // 合规声明
+  getComplianceStatus: () => api.get('/admin/compliance/status'),
+  acknowledgeCompliance: (data: ComplianceAcknowledgePayload) =>
+    api.post('/admin/compliance/acknowledge', data),
   get2FAStatus: () => api.get('/admin/2fa/status'),
   setup2FA: () => api.post('/admin/2fa/setup', {}),
   enable2FA: (data: { code: string }) => api.post('/admin/2fa/enable', data),
@@ -296,12 +324,15 @@ export const adminAPI = {
   getMedia: (params?: Record<string, unknown>) => api.get('/admin/media', { params }),
   updateMedia: (id: number, data: { name: string }) => api.put(`/admin/media/${id}`, data),
   deleteMedia: (id: number) => api.delete(`/admin/media/${id}`),
+  batchDeleteMedia: (ids: number[]) => api.post('/admin/media/batch-delete', { ids }),
 
   getProducts: (params?: Record<string, unknown>) => api.get('/admin/products', { params }),
   getProduct: (id: number) => api.get(`/admin/products/${id}`),
   createProduct: (data: Partial<AdminProduct>) => api.post('/admin/products', data),
   updateProduct: (id: number, data: Partial<AdminProduct>) => api.put(`/admin/products/${id}`, data),
   patchProduct: (id: number, data: { is_active?: boolean; sort_order?: number; category_id?: number }) => api.patch(`/admin/products/${id}`, data),
+  updateProductWholesalePrices: (id: number, data: { wholesale_prices: AdminWholesalePrice[] }) =>
+    api.patch(`/admin/products/${id}/wholesale-prices`, data),
   deleteProduct: (id: number) => api.delete(`/admin/products/${id}`),
   batchUpdateProductStatus: (ids: number[], isActive: boolean) => api.post('/admin/products/batch-status', { ids, is_active: isActive }),
   batchUpdateProductCategory: (ids: number[], categoryId: number) => api.post('/admin/products/batch-category', { ids, category_id: categoryId }),
@@ -324,6 +355,8 @@ export const adminAPI = {
   deleteBanner: (id: number) => api.delete(`/admin/banners/${id}`),
   getSettings: (params?: Record<string, unknown>) => api.get('/admin/settings', { params }),
   updateSettings: (data: Record<string, unknown>) => api.put('/admin/settings', data),
+  getHomeAnnouncement: () => api.get('/admin/settings', { params: { key: 'home_announcement' } }),
+  updateHomeAnnouncement: (value: Record<string, unknown>) => api.put('/admin/settings', { key: 'home_announcement', value }),
   getSMTPSettings: () => api.get('/admin/settings/smtp'),
   updateSMTPSettings: (data: Record<string, unknown>) => api.put('/admin/settings/smtp', data),
   testSMTPSettings: (data: Record<string, unknown>) => api.post('/admin/settings/smtp/test', data),
@@ -374,6 +407,7 @@ export const adminAPI = {
   adjustUserWallet: (id: number, data: AdminAdjustWalletPayload) =>
     api.post(`/admin/users/${id}/wallet/adjust`, data),
   updateUser: (id: number, data: Partial<AdminUser>) => api.put(`/admin/users/${id}`, data),
+  unbindUserTelegram: (id: number) => api.delete(`/admin/users/${id}/oauth/telegram`),
   resetUser2FA: (id: number) => api.delete(`/admin/users/${id}/2fa`),
   batchUpdateUserStatus: (data: { user_ids: number[]; status: string }) => api.put('/admin/users/batch-status', data),
   getUserCouponUsages: (id: number, params?: Record<string, unknown>) => api.get(`/admin/users/${id}/coupon-usages`, { params }),
@@ -431,6 +465,8 @@ export const adminAPI = {
     api.post('/admin/card-secrets/batch-delete', data),
   exportCardSecrets: (data: AdminExportCardSecretsPayload) =>
     api.post('/admin/card-secrets/export', data, { blob: true }),
+  exportAvailableCardSecrets: (data: AdminExportAvailableCardSecretsPayload) =>
+    api.post('/admin/card-secrets/export-available', data, { blob: true }),
   getCardSecretStats: (params?: Record<string, unknown>) => api.get('/admin/card-secrets/stats', { params }),
   getCardSecretBatches: (params?: Record<string, unknown>) => api.get('/admin/card-secrets/batches', { params }),
   getCardSecretTemplate: () => api.get('/admin/card-secrets/template'),
