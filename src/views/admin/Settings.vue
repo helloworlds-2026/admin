@@ -321,6 +321,8 @@ const dashboardForm = reactive({
 const accessForm = reactive({
   require_login: false,
   enable_guest_orders: false,
+  disable_affiliate: false,
+  disable_api: false,
 })
 
 const walletForm = reactive({
@@ -610,6 +612,8 @@ const fetchSettings = async () => {
       const accessData = accessRes.data.data as Record<string, unknown>
       accessForm.require_login = accessData.require_login === true
       accessForm.enable_guest_orders = !!accessData.enable_guest_orders
+      accessForm.disable_affiliate = !!accessData.disable_affiliate
+      accessForm.disable_api = !!accessData.disable_api
     }
 
     if (orderEmailTmplRes.data && orderEmailTmplRes.data.data) {
@@ -814,6 +818,8 @@ const saveAccessSettings = async () => {
     value: {
       require_login: accessForm.require_login,
       enable_guest_orders: accessForm.enable_guest_orders,
+      disable_affiliate: accessForm.disable_affiliate,
+      disable_api: accessForm.disable_api,
     },
   }
   await adminAPI.updateSettings(payload)
@@ -1192,6 +1198,22 @@ watch(currentTab, (newTab) => {
                 <label for="enable-guest-orders" class="text-sm font-medium block" :class="accessForm.require_login ? 'text-muted-foreground' : ''">{{ t('admin.settings.access.enableGuestOrders') }}</label>
                 <p class="text-xs text-muted-foreground mt-1">{{ t('admin.settings.access.enableGuestOrdersHint') }}</p>
               </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-3 rounded-lg border border-border bg-muted/20 px-4 py-3 sm:flex-row sm:items-center">
+            <input id="disable-affiliate" v-model="accessForm.disable_affiliate" type="checkbox" class="h-4 w-4 accent-primary" />
+            <div class="flex-1">
+              <label for="disable-affiliate" class="text-sm font-medium block">{{ t('admin.settings.access.disableAffiliate') }}</label>
+              <p class="text-xs text-muted-foreground mt-1">{{ t('admin.settings.access.disableAffiliateHint') }}</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-3 rounded-lg border border-border bg-muted/20 px-4 py-3 sm:flex-row sm:items-center">
+            <input id="disable-api" v-model="accessForm.disable_api" type="checkbox" class="h-4 w-4 accent-primary" />
+            <div class="flex-1">
+              <label for="disable-api" class="text-sm font-medium block">{{ t('admin.settings.access.disableApi') }}</label>
+              <p class="text-xs text-muted-foreground mt-1">{{ t('admin.settings.access.disableApiHint') }}</p>
             </div>
           </div>
         </div>

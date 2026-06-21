@@ -2544,6 +2544,10 @@ const messages = {
           requireLoginHint: '开启后，用户端除登录、注册、找回密码外，其余页面均需登录后访问。',
           enableGuestOrders: '打开游客查单',
           enableGuestOrdersHint: '仅在未启用登录访问时生效，开启后前台会显示游客订单查询入口。',
+          disableAffiliate: '关闭推广返利',
+          disableAffiliateHint: '开启后，前台个人中心将隐藏「推广返利」入口，且无法访问 /me/affiliate 页面。',
+          disableApi: '关闭 API 对接',
+          disableApiHint: '开启后，前台个人中心将隐藏「API 对接」入口，且无法访问 /me/api 页面。',
         },
         orderRiskControl: {
           title: '订单风控配置',
@@ -6135,6 +6139,10 @@ const messages = {
           requireLoginHint: '開啟後，使用者端除登入、註冊、找回密碼外，其餘頁面均需登入後訪問。',
           enableGuestOrders: '打開訪客查單',
           enableGuestOrdersHint: '僅在未啟用登入訪問時生效，開啟後前台會顯示訪客訂單查詢入口。',
+          disableAffiliate: '關閉推廣返利',
+          disableAffiliateHint: '開啟後，前台個人中心將隱藏「推廣返利」入口，且無法訪問 /me/affiliate 頁面。',
+          disableApi: '關閉 API 對接',
+          disableApiHint: '開啟後，前台個人中心將隱藏「API 對接」入口，且無法訪問 /me/api 頁面。',
         },
         orderRiskControl: {
           title: '訂單風控配置',
@@ -9726,6 +9734,10 @@ const messages = {
           requireLoginHint: 'When enabled, all storefront pages except login, register, and password recovery require authentication.',
           enableGuestOrders: 'Enable guest order lookup',
           enableGuestOrdersHint: 'Only effective when login-required access is disabled. When enabled, the storefront shows the guest order lookup entry.',
+          disableAffiliate: 'Disable affiliate program',
+          disableAffiliateHint: 'When enabled, the storefront personal center hides the "Affiliate" entry and the /me/affiliate page is inaccessible.',
+          disableApi: 'Disable API integration',
+          disableApiHint: 'When enabled, the storefront personal center hides the "API" entry and the /me/api page is inaccessible.',
         },
         orderRiskControl: {
           title: 'Order Risk Control',
