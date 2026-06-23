@@ -2574,6 +2574,8 @@ const messages = {
           disableAffiliateHint: '开启后，前台个人中心将隐藏「推广返利」入口，且无法访问 /me/affiliate 页面。',
           disableApi: '关闭 API 对接',
           disableApiHint: '开启后，前台个人中心将隐藏「API 对接」入口，且无法访问 /me/api 页面。',
+          disableResellerConsole: '关闭分销中心',
+          disableResellerConsoleHint: '开启后，前台个人中心将隐藏「分销中心」入口，且无法访问 /me/reseller 与 /reseller 页面。',
         },
         orderRiskControl: {
           title: '订单风控配置',
@@ -6786,6 +6788,8 @@ const messages = {
           disableAffiliateHint: '開啟後，前台個人中心將隱藏「推廣返利」入口，且無法訪問 /me/affiliate 頁面。',
           disableApi: '關閉 API 對接',
           disableApiHint: '開啟後，前台個人中心將隱藏「API 對接」入口，且無法訪問 /me/api 頁面。',
+          disableResellerConsole: '關閉分銷中心',
+          disableResellerConsoleHint: '開啟後，前台個人中心將隱藏「分銷中心」入口，且無法訪問 /me/reseller 與 /reseller 頁面。',
         },
         orderRiskControl: {
           title: '訂單風控配置',
@@ -10998,6 +11002,8 @@ const messages = {
           disableAffiliateHint: 'When enabled, the storefront personal center hides the "Affiliate" entry and the /me/affiliate page is inaccessible.',
           disableApi: 'Disable API integration',
           disableApiHint: 'When enabled, the storefront personal center hides the "API" entry and the /me/api page is inaccessible.',
+          disableResellerConsole: 'Disable reseller console',
+          disableResellerConsoleHint: 'When enabled, the storefront personal center hides the "Reseller" entry and the /me/reseller and /reseller pages are inaccessible.',
         },
         orderRiskControl: {
           title: 'Order Risk Control',

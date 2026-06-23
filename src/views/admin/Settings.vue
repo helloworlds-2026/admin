@@ -324,6 +324,7 @@ const accessForm = reactive({
   enable_guest_orders: false,
   disable_affiliate: false,
   disable_api: false,
+  disable_reseller_console: false,
 })
 
 const walletForm = reactive({
@@ -617,6 +618,7 @@ const fetchSettings = async () => {
       accessForm.enable_guest_orders = !!accessData.enable_guest_orders
       accessForm.disable_affiliate = !!accessData.disable_affiliate
       accessForm.disable_api = !!accessData.disable_api
+      accessForm.disable_reseller_console = !!accessData.disable_reseller_console
     }
 
     if (orderEmailTmplRes.data && orderEmailTmplRes.data.data) {
@@ -824,6 +826,7 @@ const saveAccessSettings = async () => {
       enable_guest_orders: accessForm.enable_guest_orders,
       disable_affiliate: accessForm.disable_affiliate,
       disable_api: accessForm.disable_api,
+      disable_reseller_console: accessForm.disable_reseller_console,
     },
   }
   await adminAPI.updateSettings(payload)
@@ -1218,6 +1221,14 @@ watch(currentTab, (newTab) => {
             <div class="flex-1">
               <label for="disable-api" class="text-sm font-medium block">{{ t('admin.settings.access.disableApi') }}</label>
               <p class="text-xs text-muted-foreground mt-1">{{ t('admin.settings.access.disableApiHint') }}</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-3 rounded-lg border border-border bg-muted/20 px-4 py-3 sm:flex-row sm:items-center">
+            <input id="disable-reseller-console" v-model="accessForm.disable_reseller_console" type="checkbox" class="h-4 w-4 accent-primary" />
+            <div class="flex-1">
+              <label for="disable-reseller-console" class="text-sm font-medium block">{{ t('admin.settings.access.disableResellerConsole') }}</label>
+              <p class="text-xs text-muted-foreground mt-1">{{ t('admin.settings.access.disableResellerConsoleHint') }}</p>
             </div>
           </div>
         </div>
