@@ -11,6 +11,8 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
+# admin 含大型 i18n 与 vue-tsc，小内存 VPS 并行构建时易 OOM
+ENV NODE_OPTIONS=--max-old-space-size=4096
 RUN pnpm run build
 
 FROM nginx:1.27-alpine
